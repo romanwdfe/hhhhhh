@@ -1,0 +1,971 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supermarket Tycoon</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    overflow:hidden;
+    background:#101722;
+    color:white;
+    font-family:Arial,sans-serif;
+}
+
+#game{
+    position:fixed;
+    inset:0;
+}
+
+canvas{
+    display:block;
+}
+
+#hud{
+    position:fixed;
+    top:15px;
+    left:15px;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    z-index:5;
+}
+
+.stat{
+    background:#172333ee;
+    border:1px solid #34475c;
+    padding:12px 17px;
+    border-radius:12px;
+    box-shadow:0 5px 20px #0005;
+}
+
+.stat small{
+    color:#9caec2;
+    display:block;
+    margin-bottom:5px;
+}
+
+.stat strong{
+    font-size:19px;
+}
+
+#panel{
+    position:fixed;
+    right:15px;
+    top:15px;
+    bottom:15px;
+    width:310px;
+    max-width:calc(100vw - 30px);
+    overflow-y:auto;
+    background:#142131f2;
+    border:1px solid #34475c;
+    border-radius:17px;
+    padding:18px;
+    z-index:5;
+    backdrop-filter:blur(12px);
+}
+
+h2{
+    margin:0 0 7px;
+    font-size:21px;
+}
+
+.subtitle{
+    color:#91a5bc;
+    font-size:12px;
+    margin-bottom:20px;
+}
+
+.section{
+    margin-top:20px;
+    border-top:1px solid #34475c;
+    padding-top:15px;
+}
+
+.section h3{
+    font-size:15px;
+    margin:0 0 12px;
+}
+
+.action{
+    width:100%;
+    padding:12px;
+    border:0;
+    border-radius:9px;
+    background:#2867bd;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    margin-bottom:8px;
+    text-align:left;
+}
+
+.action:hover{
+    background:#3984e8;
+}
+
+.action.green{background:#19875c}
+.action.green:hover{background:#23a875}
+.action.orange{background:#a96824}
+.action.gray{background:#34465b}
+
+.shelf-card{
+    background:#203147;
+    border:1px solid #354b63;
+    border-radius:10px;
+    padding:12px;
+    margin-bottom:10px;
+}
+
+.shelf-card strong{
+    display:block;
+    margin-bottom:6px;
+}
+
+.shelf-card small{
+    color:#9cb0c6;
+}
+
+.shelf-card button{
+    margin-top:10px;
+    width:100%;
+    padding:9px;
+    border:0;
+    border-radius:7px;
+    background:#2867bd;
+    color:white;
+    cursor:pointer;
+}
+
+#help{
+    position:fixed;
+    bottom:15px;
+    left:15px;
+    z-index:4;
+    padding:12px 15px;
+    background:#172333eF;
+    border:1px solid #34475c;
+    border-radius:10px;
+    font-size:12px;
+    color:#c1d0df;
+}
+
+#notice{
+    position:fixed;
+    left:50%;
+    top:100px;
+    transform:translateX(-50%);
+    background:#1b9b6b;
+    padding:13px 22px;
+    border-radius:10px;
+    z-index:10;
+    opacity:0;
+    transition:opacity .3s;
+    pointer-events:none;
+}
+
+#notice.show{opacity:1}
+
+#panel::-webkit-scrollbar{width:5px}
+#panel::-webkit-scrollbar-thumb{
+    background:#40546c;
+    border-radius:10px;
+}
+
+@media(max-width:700px){
+    #panel{
+        top:auto;
+        bottom:10px;
+        right:10px;
+        width:245px;
+        max-height:53vh;
+        padding:12px;
+    }
+    #hud{top:8px;left:8px}
+    .stat{padding:8px 10px}
+    .stat strong{font-size:15px}
+    .stat small{font-size:10px}
+    #help{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<div id="game"></div>
+
+<div id="hud">
+    <div class="stat">
+        <small>💰 Kontostand</small>
+        <strong id="money">1.000 €</strong>
+    </div>
+
+    <div class="stat">
+        <small>👥 Kunden bedient</small>
+        <strong id="served">0</strong>
+    </div>
+
+    <div class="stat">
+        <small>🏪 Regale</small>
+        <strong id="shelfCount">0</strong>
+    </div>
+</div>
+
+<div id="panel">
+
+    <h2>🏪 Supermarket Tycoon</h2>
+    <div class="subtitle">Dein eigener Supermarkt</div>
+
+    <button class="action green" id="buyShelf">
+        + Regal kaufen – 180 €
+    </button>
+
+    <button class="action" id="upgrade">
+        ⬆️ Laden verbessern – 500 €
+    </button>
+
+    <button class="action orange" id="marketing">
+        📢 Werbung kaufen – 350 €
+    </button>
+
+    <div class="section">
+        <h3>📦 Deine Regale</h3>
+        <div id="shelfList">
+            <p style="color:#91a5bc;font-size:13px">
+                Noch keine Regale vorhanden.
+            </p>
+        </div>
+    </div>
+
+    <div class="section">
+        <h3>📊 Geschäftsinformationen</h3>
+        <p id="revenue">Gesamtumsatz: 0 €</p>
+        <p id="customerRate">Kunden kommen automatisch.</p>
+        <p id="storeLevel">Ladenlevel: 1</p>
+    </div>
+
+    <div class="section">
+        <h3>💾 Spielstand</h3>
+        <button class="action gray" id="save">
+            Spielstand speichern
+        </button>
+        <button class="action gray" id="reset">
+            Spiel neu starten
+        </button>
+    </div>
+
+    <p style="color:#8195aa;font-size:11px">
+        Supermarket Tycoon V1.0
+    </p>
+
+</div>
+
+<div id="help">
+    🖱️ Maus ziehen = Kamera drehen · Mausrad = Zoom
+</div>
+
+<div id="notice"></div>
+
+<script type="module">
+
+import * as THREE from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+import { OrbitControls } from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+// ================================
+// SPIELDATEN
+// ================================
+
+const SAVE_KEY = "supermarket_tycoon_v1";
+
+let money = 1000;
+let served = 0;
+let revenue = 0;
+let level = 1;
+let marketing = 0;
+
+let shelves = [];
+let customers = [];
+let customerTimer = 0;
+let gameTime = 0;
+
+const shelfPositions = [
+    [-7,-3],[-2,-3],[3,-3],[8,-3],
+    [-7,2],[-2,2],[3,2],[8,2],
+    [-7,6],[-2,6],[3,6],[8,6]
+];
+
+const shelfCost = 180;
+const stockCost = 60;
+
+// ================================
+// THREE.JS
+// ================================
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9eb7ca);
+scene.fog = new THREE.Fog(0x9eb7ca,35,75);
+
+const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth/window.innerHeight,
+    0.1,
+    200
+);
+
+camera.position.set(17,19,23);
+
+const renderer = new THREE.WebGLRenderer({
+    antialias:true
+});
+
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+document.getElementById("game").appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,0,0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI/2.05;
+controls.minDistance = 10;
+controls.maxDistance = 38;
+
+// Licht
+scene.add(new THREE.HemisphereLight(0xffffff,0x697b8c,2));
+
+const sun = new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(-10,22,12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+scene.add(sun);
+
+// ================================
+// MATERIALIEN
+// ================================
+
+const mat = (color,roughness=0.8) =>
+    new THREE.MeshStandardMaterial({
+        color,
+        roughness
+    });
+
+const floorMat = mat(0xe1e5e9);
+const wallMat = mat(0xe8edf2);
+const metalMat = mat(0x687b8d);
+const woodMat = mat(0x96714d);
+const blackMat = mat(0x202c38);
+
+function box(w,h,d,material,x,y,z,parent=scene){
+    const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w,h,d),
+        material
+    );
+
+    mesh.position.set(x,y,z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+
+    return mesh;
+}
+
+// ================================
+// SUPERMARKT GEBÄUDE
+// ================================
+
+// Boden
+box(27,0.3,21,floorMat,0,-0.2,0);
+
+// Fliesenlinien
+const grid = new THREE.GridHelper(
+    27,27,0xb7c2cb,0xcbd3da
+);
+grid.position.y=-0.035;
+scene.add(grid);
+
+// Hintere Wand
+box(27,5,0.35,wallMat,0,2.5,-10.5);
+
+// Linke Wand
+box(0.35,5,21,wallMat,-13.5,2.5,0);
+
+// Dekorative Fenster
+box(0.1,2.5,5,mat(0x8bc4e7,0.3),-13.25,2.5,-5);
+box(0.1,2.5,5,mat(0x8bc4e7,0.3),-13.25,2.5,2);
+
+// Firmenschild
+const sign = box(8,1.3,0.25,mat(0x1d7b55),0,4.2,-10.25);
+
+// Schildtext
+function createSign(){
+    const canvas = document.createElement("canvas");
+    canvas.width=1024;
+    canvas.height=256;
+
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#176b49";
+    ctx.fillRect(0,0,1024,256);
+    ctx.fillStyle="white";
+    ctx.font="bold 100px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("SUPERMARKET",512,165);
+
+    const texture=new THREE.CanvasTexture(canvas);
+    const m=new THREE.Mesh(
+        new THREE.PlaneGeometry(7.8,1.2),
+        new THREE.MeshBasicMaterial({map:texture})
+    );
+
+    m.position.set(0,4.2,-10.05);
+    scene.add(m);
+}
+createSign();
+
+// ================================
+// KASSE
+// ================================
+
+const checkout = new THREE.Group();
+checkout.position.set(8,0,7);
+scene.add(checkout);
+
+box(2.6,1,1.4,woodMat,0,0.5,0,checkout);
+box(1.2,0.15,0.7,blackMat,0,1.08,-0.1,checkout);
+box(0.6,0.5,0.12,mat(0x303f50),0,1.35,-0.5,checkout);
+
+const checkoutScreen = box(
+    0.7,0.45,0.1,mat(0x2a86d4),0,1.6,-0.52,checkout
+);
+
+// ================================
+// REGAL BAUEN
+// ================================
+
+const productColors=[
+    0xe94e4e,
+    0x4c9f70,
+    0xe9bd45,
+    0x5485d4,
+    0xd17cba,
+    0xf0f0f0
+];
+
+function createShelf(x,z,index,stock=0){
+
+    const group = new THREE.Group();
+    group.position.set(x,0,z);
+    scene.add(group);
+
+    // Rückwand
+    box(2.5,2.5,0.18,metalMat,0,1.25,0,group);
+
+    // Seitenwände
+    box(0.15,2.5,0.85,woodMat,-1.2,1.25,0.3,group);
+    box(0.15,2.5,0.85,woodMat,1.2,1.25,0.3,group);
+
+    // Böden
+    for(let i=0;i<3;i++){
+        box(
+            2.3,0.12,0.85,woodMat,
+            0,0.45+i*0.75,0.3,group
+        );
+    }
+
+    const shelf={
+        x,z,index,stock,group,products:[]
+    };
+
+    refreshShelf(shelf);
+
+    return shelf;
+}
+
+function refreshShelf(shelf){
+
+    shelf.products.forEach(p=>{
+        shelf.group.remove(p);
+        p.geometry.dispose();
+    });
+
+    shelf.products=[];
+
+    const amount=Math.min(shelf.stock,12);
+
+    for(let i=0;i<amount;i++){
+
+        const row=Math.floor(i/4);
+        const col=i%4;
+
+        const product=new THREE.Mesh(
+            new THREE.BoxGeometry(0.38,0.38,0.38),
+            mat(productColors[i%productColors.length])
+        );
+
+        product.position.set(
+            -0.85+col*0.55,
+            0.72+row*0.75,
+            0.2
+        );
+
+        product.castShadow=true;
+        shelf.group.add(product);
+        shelf.products.push(product);
+    }
+}
+
+// ================================
+// KUNDEN
+// ================================
+
+function createCustomer(){
+
+    const group=new THREE.Group();
+
+    const color=new THREE.Color().setHSL(
+        Math.random(),0.45,0.55
+    );
+
+    const body=new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28,0.35,0.85,12),
+        new THREE.MeshStandardMaterial({color})
+    );
+
+    body.position.y=0.8;
+    body.castShadow=true;
+    group.add(body);
+
+    const head=new THREE.Mesh(
+        new THREE.SphereGeometry(0.23,16,12),
+        mat(0xe7bd98)
+    );
+
+    head.position.y=1.4;
+    head.castShadow=true;
+    group.add(head);
+
+    group.position.set(-11,0,8);
+    scene.add(group);
+
+    return group;
+}
+
+function spawnCustomer(){
+
+    if(customers.length>=7)return;
+
+    const available=shelves.filter(s=>s.stock>0);
+    if(available.length===0)return;
+
+    const target=available[
+        Math.floor(Math.random()*available.length)
+    ];
+
+    const model=createCustomer();
+
+    customers.push({
+        model,
+        target:new THREE.Vector3(target.x,0,target.z+1.5),
+        shelf:target,
+        state:"shopping",
+        timer:0,
+        sale:0
+    });
+}
+
+function updateCustomers(delta){
+
+    for(let i=customers.length-1;i>=0;i--){
+
+        const c=customers[i];
+
+        if(c.state==="shopping"){
+
+            moveCustomer(c,delta);
+
+            if(distance(c)<0.6){
+
+                const bought=Math.min(
+                    c.shelf.stock,
+                    Math.floor(Math.random()*3)+1
+                );
+
+                c.shelf.stock-=bought;
+                c.sale=bought*8;
+
+                refreshShelf(c.shelf);
+                renderUI();
+
+                c.state="checkout";
+                c.target.set(8,0,7);
+            }
+
+        }else if(c.state==="checkout"){
+
+            moveCustomer(c,delta);
+
+            if(distance(c)<0.7){
+                c.state="paying";
+                c.timer=1.5;
+            }
+
+        }else if(c.state==="paying"){
+
+            c.timer-=delta;
+
+            if(c.timer<=0){
+
+                money+=c.sale;
+                revenue+=c.sale;
+                served++;
+
+                notify("+"+c.sale+" € Umsatz!");
+                renderUI();
+
+                c.state="leaving";
+                c.target.set(12,0,9);
+            }
+
+        }else if(c.state==="leaving"){
+
+            moveCustomer(c,delta);
+
+            if(distance(c)<0.7){
+                scene.remove(c.model);
+                customers.splice(i,1);
+            }
+        }
+    }
+}
+
+function distance(c){
+    return c.model.position.distanceTo(c.target);
+}
+
+function moveCustomer(c,delta){
+
+    const direction=new THREE.Vector3()
+        .subVectors(c.target,c.model.position);
+
+    const length=direction.length();
+
+    if(length<0.05)return;
+
+    direction.normalize();
+
+    const speed=2.1*delta;
+
+    c.model.position.add(
+        direction.multiplyScalar(Math.min(speed,length))
+    );
+
+    c.model.rotation.y=Math.atan2(
+        direction.x,direction.z
+    );
+}
+
+// ================================
+// SPIELFUNKTIONEN
+// ================================
+
+function buyShelf(){
+
+    if(money<shelfCost){
+        notify("Nicht genug Geld!");
+        return;
+    }
+
+    if(shelves.length>=Math.min(
+        shelfPositions.length,4+(level-1)*2
+    )){
+        notify("Du musst zuerst deinen Laden verbessern!");
+        return;
+    }
+
+    const position=shelfPositions.find(p=>
+        !shelves.some(s=>s.x===p[0]&&s.z===p[1])
+    );
+
+    if(!position){
+        notify("Kein Platz mehr!");
+        return;
+    }
+
+    money-=shelfCost;
+
+    const shelf=createShelf(
+        position[0],position[1],shelves.length
+    );
+
+    shelves.push(shelf);
+
+    notify("Neues Regal gekauft!");
+    renderUI();
+    saveGame();
+}
+
+function stockShelf(index){
+
+    const shelf=shelves[index];
+
+    if(!shelf)return;
+
+    if(shelf.stock>=30){
+        notify("Regal ist bereits voll!");
+        return;
+    }
+
+    if(money<stockCost){
+        notify("Nicht genug Geld!");
+        return;
+    }
+
+    money-=stockCost;
+    shelf.stock=Math.min(30,shelf.stock+10);
+
+    refreshShelf(shelf);
+    notify("10 Produkte aufgefüllt!");
+    renderUI();
+    saveGame();
+}
+
+function upgradeStore(){
+
+    const cost=500*level;
+
+    if(money<cost){
+        notify("Nicht genug Geld!");
+        return;
+    }
+
+    if(level>=5){
+        notify("Maximales Level erreicht!");
+        return;
+    }
+
+    money-=cost;
+    level++;
+
+    notify("Laden auf Level "+level+" verbessert!");
+    renderUI();
+    saveGame();
+}
+
+function buyMarketing(){
+
+    if(money<350){
+        notify("Nicht genug Geld!");
+        return;
+    }
+
+    money-=350;
+    marketing++;
+
+    notify("Werbung gekauft! Mehr Kunden kommen.");
+    renderUI();
+    saveGame();
+}
+
+// ================================
+// INTERFACE
+// ================================
+
+function renderUI(){
+
+    document.getElementById("money").textContent=
+        money.toLocaleString("de-DE")+" €";
+
+    document.getElementById("served").textContent=served;
+
+    document.getElementById("shelfCount").textContent=
+        shelves.length;
+
+    document.getElementById("revenue").textContent=
+        "Gesamtumsatz: "+revenue.toLocaleString("de-DE")+" €";
+
+    document.getElementById("storeLevel").textContent=
+        "Ladenlevel: "+level;
+
+    document.getElementById("customerRate").textContent=
+        "Werbung: "+marketing;
+
+    document.getElementById("upgrade").textContent=
+        level>=5?"Maximales Level erreicht":"⬆️ Laden verbessern – "+(500*level)+" €";
+
+    const list=document.getElementById("shelfList");
+    list.innerHTML="";
+
+    if(shelves.length===0){
+        list.innerHTML=
+        '<p style="color:#91a5bc;font-size:13px">Noch keine Regale vorhanden.</p>';
+        return;
+    }
+
+    shelves.forEach((s,i)=>{
+
+        const card=document.createElement("div");
+        card.className="shelf-card";
+
+        const title=document.createElement("strong");
+        title.textContent="🛒 Regal "+(i+1);
+
+        const info=document.createElement("small");
+        info.textContent="Lagerbestand: "+s.stock+"/30";
+
+        const button=document.createElement("button");
+        button.textContent="📦 10 Produkte auffüllen – 60 €";
+        button.onclick=()=>stockShelf(i);
+
+        card.append(title,info,button);
+        list.appendChild(card);
+    });
+}
+
+let noticeTimeout;
+
+function notify(message){
+
+    const el=document.getElementById("notice");
+
+    el.textContent=message;
+    el.classList.add("show");
+
+    clearTimeout(noticeTimeout);
+
+    noticeTimeout=setTimeout(()=>{
+        el.classList.remove("show");
+    },2000);
+}
+
+// ================================
+// SPEICHERN
+// ================================
+
+function saveGame(){
+
+    const data={
+        money,served,revenue,level,marketing,
+        shelves:shelves.map(s=>({
+            x:s.x,z:s.z,stock:s.stock
+        }))
+    };
+
+    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+}
+
+function loadGame(){
+
+    try{
+
+        const raw=localStorage.getItem(SAVE_KEY);
+        if(!raw)return;
+
+        const data=JSON.parse(raw);
+
+        money=data.money??1000;
+        served=data.served??0;
+        revenue=data.revenue??0;
+        level=data.level??1;
+        marketing=data.marketing??0;
+
+        shelves.forEach(s=>scene.remove(s.group));
+        shelves=[];
+
+        (data.shelves||[]).forEach((s,i)=>{
+            shelves.push(
+                createShelf(s.x,s.z,i,s.stock)
+            );
+        });
+
+    }catch(error){
+        console.warn("Spielstand konnte nicht geladen werden",error);
+    }
+
+    renderUI();
+}
+
+// ================================
+// BUTTONS
+// ================================
+
+document.getElementById("buyShelf").onclick=buyShelf;
+document.getElementById("upgrade").onclick=upgradeStore;
+document.getElementById("marketing").onclick=buyMarketing;
+
+document.getElementById("save").onclick=()=>{
+    saveGame();
+    notify("Spielstand gespeichert!");
+};
+
+document.getElementById("reset").onclick=()=>{
+
+    if(!confirm("Wirklich von vorne anfangen?"))return;
+
+    localStorage.removeItem(SAVE_KEY);
+
+    location.reload();
+};
+
+// ================================
+// SPIELSCHLEIFE
+// ================================
+
+const clock=new THREE.Clock();
+
+function animate(){
+
+    requestAnimationFrame(animate);
+
+    const delta=Math.min(clock.getDelta(),0.05);
+
+    gameTime+=delta;
+    customerTimer+=delta;
+
+    const interval=Math.max(
+        4,12-marketing*1.5
+    );
+
+    if(customerTimer>=interval){
+        customerTimer=0;
+        spawnCustomer();
+    }
+
+    updateCustomers(delta);
+
+    controls.update();
+    renderer.render(scene,camera);
+}
+
+// ================================
+// START
+// ================================
+
+window.addEventListener("resize",()=>{
+
+    camera.aspect=window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,window.innerHeight
+    );
+});
+
+loadGame();
+renderUI();
+animate();
+
+setInterval(saveGame,15000);
+
+</script>
+</body>
+</html>
